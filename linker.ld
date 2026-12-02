@@ -1,6 +1,4 @@
-/* Tell the linker that we want an x86_64 ELF64 output file */
-OUTPUT_FORMAT(elf64-x86-64)
-
+/* no OUTPUT_FORMAT: lld picks it from the Zig target */
 /* We want the symbol _start to be our entry point */
 ENTRY(_start)
 
@@ -42,6 +40,7 @@ SECTIONS
 
     .rodata : {
         *(.rodata .rodata.*)
+        *(.srodata .srodata.*) /* RISC-V small rodata */
     } :rodata
 
     /* Move to the next memory page for .data */
@@ -49,6 +48,7 @@ SECTIONS
 
     .data : {
         *(.data .data.*)
+        *(.sdata .sdata.*) /* RISC-V small data */
     } :data
 
     /* NOTE: .bss needs to be the last thing mapped to :data, otherwise lots of */
@@ -56,6 +56,7 @@ SECTIONS
     /* If you need, for example, .init_array and .fini_array, those should be placed */
     /* above this. */
     .bss : {
+        *(.sbss .sbss.*) /* RISC-V small bss */
         *(.bss .bss.*)
         *(COMMON)
     } :data
