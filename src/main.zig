@@ -9,6 +9,7 @@ const keyboard = @import("keyboard.zig");
 const dp = @import("display.zig");
 const memory = @import("memory.zig");
 const timer = @import("timer.zig");
+const arch = @import("arch.zig");
 
 export var start_marker: limine.RequestStartMarker linksection(".limine_requests_start") = .{};
 export var end_marker: limine.RequestsEndMarker linksection(".limine_requests_end") = .{};
@@ -20,24 +21,14 @@ export var memmap_request: limine.MemmapRequest linksection(".limine_requests") 
 export var tsc_request: limine.TscFrequencyRequest linksection(".limine_requests") = .{};
 export var date_request: limine.DateAtBootRequest linksection(".limine_requests") = .{};
 
-fn hcf() noreturn {
-    while (true) {
-        switch (builtin.cpu.arch) {
-            .x86_64 => asm volatile ("cli; hlt"),
-            .aarch64 => asm volatile ("wfi"),
-            .riscv64 => asm volatile ("wfi"),
-            .loongarch64 => asm volatile ("idle 0"),
-            else => unreachable,
-        }
-    }
-}
-
 export fn _start() noreturn {
     if (!base_revision.isSupported()) @panic("Base revision is not supported");
 
     const hhdm = hhdm_request.response() orelse @panic("HHDM response was not present");
     const memmap = memmap_request.response() orelse @panic("Memmap response was not present");
     const region = memory.largestUsableRegion(memmap, hhdm.offset) orelse @panic("No usable memory");
+
+    arch.init(hhdm.offset);
 
     var fba = heap.FixedBufferAllocator.init(region);
     const allocator = fba.allocator();

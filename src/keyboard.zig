@@ -1,6 +1,5 @@
-const std = @import("std");
-
-const io = @import("io.zig");
+const builtin = @import("builtin");
+const arch = @import("arch.zig");
 
 pub const Key = enum(u16) {
     None = 0x0000,
@@ -161,8 +160,30 @@ fn isShifted() bool {
 }
 
 pub fn poll() ?KeyEvent {
-    if (io.inb(0x64) & 1 == 0) return null;
+    return switch (builtin.cpu.arch) {
+        .x86_64 => pollPs2(),
+        else => pollSerial(),
+    };
+}
 
+pub fn pollSerial() ?KeyEvent {
+    var c = arch.pollInput() orelse return null;
+    if (c == '\r') c = '\n';
+    if (c == 0x7f) c = 0x08; // DEL -> backspace
+    const key: Key = switch (c) {
+        '\n' => .Enter,
+        0x08 => .Backspace,
+        '\t' => .Tab,
+        ' ' => .Space,
+        0x1b => .Escape,
+        else => .None,
+    };
+    return .{ .key = key, .ascii = c, .pressed = true };
+}
+
+pub fn pollPs2() ?KeyEvent {
+    const io = arch.impl;
+    if (io.inb(0x64) & 1 == 0) return null;
     const sc = io.inb(0x60);
 
     // drain multi-byte pause sequence (0xE1 followed by 5 bytes)

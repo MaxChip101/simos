@@ -338,7 +338,7 @@ pub const PagingModeResponse = extern struct {
 };
 
 pub const PagingModeRequest = extern struct {
-    id: [4]u64 = common_magic == .{ 0x95c1a0edab0944cb, 0xa4e5cb3842f7488a },
+    id: [4]u64 = common_magic ++ .{ 0x95c1a0edab0944cb, 0xa4e5cb3842f7488a },
     revision: u64 = 0,
     response_ptr: ?*PagingModeResponse = null,
     mode: PagingMode = PagingMode.default,
@@ -551,7 +551,7 @@ pub const ExecutableFileRequest = extern struct {
     response_ptr: ?*ExecutableFileResponse = null,
 
     pub fn response(self: *const ExecutableFileRequest) ?*ExecutableFileResponse {
-        return response(ExecutableFileResponse, &self.response_ptr);
+        return readResponse(ExecutableFileResponse, &self.response_ptr);
     }
 };
 
