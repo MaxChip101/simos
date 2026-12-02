@@ -1,0 +1,4 @@
+bin/
+reference/
+zig-pkg/
+.zig-cache/
