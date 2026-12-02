@@ -14,6 +14,7 @@
         packages = with pkgs; [
           zig_0_16
           xorriso
+          mtoools
           qemu
           gnumake
           gcc
