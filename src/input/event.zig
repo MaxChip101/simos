@@ -1,5 +1,14 @@
-const builtin = @import("builtin");
-const arch = @import("arch.zig");
+pub const Mods = packed struct(u16) {
+    shift: bool = false,
+    ctrl: bool = false,
+    alt: bool = false,
+    altgr: bool = false,
+    super: bool = false,
+    caps_lock: bool = false,
+    num_lock: bool = false,
+    scroll_lock: bool = false,
+    _impl: u8 = 0,
+};
 
 pub const Key = enum(u16) {
     None = 0x0000,
@@ -141,102 +150,33 @@ pub const Key = enum(u16) {
     }
 };
 
-pub const KeyEvent = struct {
-    key: Key,
-    ascii: ?u8,
+pub const KeyData = struct {
+    code: Key,
     pressed: bool,
+    repeat: bool = false,
+    mods: Mods = .{},
 };
 
-const normal = "\x00\x1b1234567890-=\x08\tqwertyuiop[]\n\x00asdfghjkl;'`\x00\\zxcvbnm,./\x00*\x00 ";
-const shifted = "\x00\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\x00ASDFGHJKL:\"~\x00|ZXCVBNM<>?\x00*\x00 ";
+pub const Event = struct {
+    time: u64,
+    source: u16,
+    data: Data,
 
-var shift_left = false;
-var shift_right = false;
-var e0_prefix = false;
-var e1_remaining: u8 = 0;
-
-fn isShifted() bool {
-    return shift_left or shift_right;
-}
-
-pub fn poll() ?KeyEvent {
-    return switch (builtin.cpu.arch) {
-        .x86_64 => pollPs2(),
-        else => pollSerial(),
+    pub const Data = union(enum) {
+        key: KeyData,
+        text: u21,
+        motion: struct {
+            dx: i32,
+            dy: i32,
+        },
+        position: struct {
+            x: u32,
+            y: u32,
+            max_x: u32,
+            max_y: u32,
+        },
+        button: struct { button: u8, pressed: bool },
+        wheel: struct { dx: i16, dy: i16 },
+        device: struct { added: bool },
     };
-}
-
-pub fn pollSerial() ?KeyEvent {
-    var c = arch.pollInput() orelse return null;
-    if (c == '\r') c = '\n';
-    if (c == 0x7f) c = 0x08; // DEL -> backspace
-    const key: Key = switch (c) {
-        '\n' => .Enter,
-        0x08 => .Backspace,
-        '\t' => .Tab,
-        ' ' => .Space,
-        0x1b => .Escape,
-        else => .None,
-    };
-    return .{ .key = key, .ascii = c, .pressed = true };
-}
-
-pub fn pollPs2() ?KeyEvent {
-    const io = arch.impl;
-    if (io.inb(0x64) & 1 == 0) return null;
-    const sc = io.inb(0x60);
-
-    // drain multi-byte pause sequence (0xE1 followed by 5 bytes)
-    if (e1_remaining > 0) {
-        e1_remaining -= 1;
-        if (e1_remaining == 0) {
-            return .{ .key = .Pause, .ascii = null, .pressed = true };
-        }
-        return null;
-    }
-
-    if (sc == 0xE1) {
-        e1_remaining = 5;
-        return null;
-    }
-
-    if (sc == 0xE0) {
-        e0_prefix = true;
-        return null;
-    }
-
-    const released = (sc & 0x80) != 0;
-    const pressed = !released;
-    const code = sc & 0x7F;
-    const is_e0 = e0_prefix;
-    e0_prefix = false;
-
-    if (is_e0) {
-        if (code == 0x2A or code == 0x36) return null;
-
-        const key = Key.fromScanCode(code, 0x8000);
-        if (key == .None) return null;
-        return .{ .key = key, .ascii = null, .pressed = pressed };
-    }
-
-    // left shift
-    if (code == 0x2A) {
-        shift_left = pressed;
-        return .{ .key = .LeftShift, .ascii = null, .pressed = pressed };
-    }
-    // right shift
-    if (code == 0x36) {
-        shift_right = pressed;
-        return .{ .key = .RightShift, .ascii = null, .pressed = pressed };
-    }
-
-    const key = Key.fromScanCode(code, 0x0000);
-    var ascii: ?u8 = null;
-    if (pressed and code < normal.len) {
-        const c = if (isShifted()) shifted[code] else normal[code];
-        if (c != 0) ascii = c;
-    }
-
-    if (key == .None and ascii == null) return null;
-    return .{ .key = key, .ascii = ascii, .pressed = pressed };
-}
+};

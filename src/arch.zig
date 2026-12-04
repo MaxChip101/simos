@@ -15,3 +15,13 @@ pub const disableInterrupts = impl.disableInterrupts;
 pub const halt = impl.halt;
 pub const counter = impl.counter;
 pub const counterHz = impl.counterHz;
+
+pub inline fn mb() void {
+    switch (builtin.cpu.arch) {
+        .x86_64 => asm volatile ("mfence" ::: .{ .memory = true }),
+        .aarch64 => asm volatile ("dmb sy" ::: .{ .memory = true }),
+        .riscv64 => asm volatile ("fence iorw, iorw" ::: .{ .memory = true }),
+        .loongarch64 => asm volatile ("dbar 0" ::: .{ .memory = true }),
+        else => @compileError("unsupported arch"),
+    }
+}
